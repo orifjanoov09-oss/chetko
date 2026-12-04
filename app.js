@@ -87,12 +87,11 @@ function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(meta))
 /* ---------- Состояние ---------- */
 const state = {
   list: loadList(),
-  period: meta.period || 'month',
+  period: 'custom', // по умолчанию свой период: с 1-го числа по сегодня
   offset: 0,
-  from: null,
-  to: null,
+  from: `${today().slice(0, 8)}01`,
+  to: today(),
   editing: null,
-  raw: '',
   date: today(),
   draft: { raw: '', note: '', date: null },
   pendingImport: null,
@@ -172,7 +171,9 @@ function render() {
       for (; i < items.length && items[i].date === d; i++) {
         const e = items[i];
         daySum += e.amount;
-        rows += `<button type="button" class="row" data-id="${esc(e.id)}"><span class="row-note${e.note ? '' : ' empty'}">${e.note ? esc(e.note) : 'Без заметки'}</span><span class="row-sum">${fmt(e.amount)}</span></button>`;
+        rows += `<div class="row" data-id="${esc(e.id)}"><span class="row-note${e.note ? '' : ' empty'}">${e.note ? esc(e.note) : 'Без комментария'}</span><span class="row-sum">${fmt(e.amount)}</span>`
+          + '<button type="button" class="row-act" data-act="edit" aria-label="Изменить"><svg aria-hidden="true"><use href="#i-edit"/></svg></button>'
+          + '<button type="button" class="row-act del" data-act="del" aria-label="Удалить"><svg aria-hidden="true"><use href="#i-trash"/></svg></button></div>';
       }
       html += `<section class="day"><h3 class="day-head"><span>${dayTitle(d)}</span><b>${fmt(daySum)} сум</b></h3><div class="rows">${rows}</div></section>`;
     }
@@ -201,8 +202,6 @@ el.seg.addEventListener('click', (ev) => {
     state.to = today();
     state.from = `${state.to.slice(0, 8)}01`;
   }
-  meta.period = state.period === 'custom' ? 'month' : state.period;
-  saveMeta();
   render();
 });
 el.prev.addEventListener('click', () => { state.offset--; render(); });
@@ -217,18 +216,31 @@ el.from.addEventListener('change', onRange);
 el.to.addEventListener('change', onRange);
 $('#hide-hint').addEventListener('click', () => { meta.hideHint = true; saveMeta(); render(); });
 el.list.addEventListener('click', (ev) => {
-  const row = ev.target.closest('.row');
-  if (row) openAdd(state.list.find((e) => e.id === row.dataset.id));
+  const b = ev.target.closest('.row-act');
+  if (!b) return;
+  const id = b.closest('.row').dataset.id;
+  if (b.dataset.act === 'edit') openAdd(state.list.find((e) => e.id === id));
+  else removeEntry(id);
 });
 
-/* ---------- Ввод суммы ---------- */
+function removeEntry(id) {
+  const idx = state.list.findIndex((x) => x.id === id);
+  if (idx < 0) return;
+  const [removed] = state.list.splice(idx, 1);
+  persist();
+  render();
+  toast(`Удалено: ${fmt(removed.amount)} сум`, () => { state.list.push(removed); persist(); render(); flash(removed.id); });
+}
+
+/* ---------- Ввод суммы (системная цифровая клавиатура) ---------- */
 const add = {
-  sheet: $('#sheet-add'), form: $('#add-form'), title: $('#add-title'), amount: $('.amount'),
-  raw: $('#amount-raw'), full: $('#amount-full'), note: $('#note'), recent: $('#recent'),
+  sheet: $('#sheet-add'), form: $('#add-form'), title: $('#add-title'),
+  amount: $('#amount'), full: $('#amount-full'), note: $('#note'),
   dates: $('.dates'), date: $('#date'), pick: $('#date-pick-wrap'), pickText: $('#date-pick-text'),
-  pad: $('#pad'), save: $('#save'), del: $('#delete'),
+  save: $('#save'),
 };
 
+// raw — то, что набрано, в тысячах: «15», «15,5», «1250».
 function rawValue(raw) {
   if (!raw) return 0;
   const [i, f = ''] = raw.split(',');
@@ -238,58 +250,35 @@ function toRaw(amount) {
   const t = Math.floor(amount / 1000), rest = amount % 1000;
   return rest ? `${t},${String(rest).padStart(3, '0').replace(/0+$/, '')}` : String(t);
 }
+// Оставляет цифры и одну запятую, не больше 3 знаков после неё.
+function cleanRaw(text) {
+  let s = text.replace(/\./g, ',').replace(/[^\d,]/g, '');
+  const c = s.indexOf(',');
+  let i = c < 0 ? s : s.slice(0, c);
+  let f = c < 0 ? null : s.slice(c + 1).replace(/,/g, '').slice(0, 3);
+  i = i.replace(/^0+(?=\d)/, '').slice(0, MAX_INT_DIGITS);
+  if (f !== null && !i) i = '0';
+  return f === null ? i : `${i},${f}`;
+}
 function rawText(raw) {
-  if (!raw) return '0';
+  if (!raw) return '';
   const [i, f] = raw.split(',');
   return fmt(Number(i || 0)) + (f !== undefined ? `,${f}` : '');
 }
 
 function renderAmount() {
-  const v = rawValue(state.raw);
-  add.raw.textContent = rawText(state.raw);
-  add.raw.classList.toggle('zero', !state.raw);
-  add.full.innerHTML = v ? `= <b>${fmt(v)} сум</b>` : 'Сумма в тысячах: 15 = 15&nbsp;000, 15,5 = 15&nbsp;500';
+  const raw = cleanRaw(add.amount.value);
+  const text = rawText(raw);
+  if (add.amount.value !== text) add.amount.value = text;
+  const v = rawValue(raw);
+  add.full.innerHTML = v ? `= <b>${fmt(v)} сум</b>` : '15 = 15&nbsp;000 · 15,5 = 15&nbsp;500';
   add.save.disabled = !v;
   add.save.textContent = v ? `${state.editing ? 'Сохранить' : 'Записать'} ${fmt(v)} сум` : state.editing ? 'Сохранить' : 'Записать';
 }
-
-function bump() {
-  add.amount.classList.remove('shake');
-  void add.amount.offsetWidth; // перезапуск анимации
-  add.amount.classList.add('shake');
+add.amount.addEventListener('input', renderAmount);
+for (const f of [add.amount, add.note]) {
+  f.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); add.form.requestSubmit(); } });
 }
-
-function press(k) {
-  let r = state.raw;
-  if (k === 'back') r = r.slice(0, -1);
-  else if (k === ',') {
-    if (r.includes(',')) return bump();
-    r = (r || '0') + ',';
-  } else {
-    const [i, f] = r.split(',');
-    if (f !== undefined) { if (f.length >= 3) return bump(); r += k; }
-    else if (i === '0') r = k;
-    else if (i.length >= MAX_INT_DIGITS) return bump();
-    else r += k;
-  }
-  state.raw = r;
-  renderAmount();
-}
-
-let holdTimer = 0, held = false;
-add.pad.addEventListener('pointerdown', (ev) => {
-  const b = ev.target.closest('[data-k="back"]');
-  if (!b) return;
-  held = false;
-  holdTimer = setTimeout(() => { held = true; state.raw = ''; renderAmount(); }, 450);
-});
-for (const t of ['pointerup', 'pointercancel', 'pointerleave']) add.pad.addEventListener(t, () => clearTimeout(holdTimer));
-add.pad.addEventListener('click', (ev) => {
-  const b = ev.target.closest('button');
-  if (!b) return;
-  if (held && b.dataset.k === 'back') { held = false; return; }
-  press(b.dataset.k);
-});
 
 function renderDate() {
   const t = today();
@@ -308,60 +297,40 @@ add.dates.addEventListener('click', (ev) => {
 });
 add.date.addEventListener('change', () => { if (add.date.value) { state.date = add.date.value; renderDate(); } });
 
-function recentNotes() {
-  const q = add.note.value.trim().toLowerCase();
-  const seen = new Set();
-  const out = [];
-  const sorted = [...state.list].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-  for (const e of sorted) {
-    const n = e.note;
-    const k = n.toLowerCase();
-    if (!n || seen.has(k)) continue;
-    seen.add(k);
-    if (q && (!k.includes(q) || k === q)) continue;
-    out.push(n);
-    if (out.length >= 8) break;
-  }
-  add.recent.innerHTML = out.map((n) => `<button type="button">${esc(n)}</button>`).join('');
-}
-add.note.addEventListener('input', recentNotes);
-add.recent.addEventListener('click', (ev) => {
-  const b = ev.target.closest('button');
-  if (!b) return;
-  add.note.value = b.textContent;
-  recentNotes();
-});
-
 function openAdd(entry) {
   state.editing = entry ? entry.id : null;
   if (entry) {
-    state.raw = toRaw(entry.amount);
+    add.amount.value = rawText(toRaw(entry.amount));
     add.note.value = entry.note;
     state.date = entry.date;
   } else {
-    state.raw = state.draft.raw;
+    add.amount.value = rawText(state.draft.raw);
     add.note.value = state.draft.note;
     state.date = state.draft.date || today();
   }
   add.title.textContent = entry ? 'Изменить расход' : 'Новый расход';
-  add.del.hidden = !entry;
   renderAmount();
   renderDate();
-  recentNotes();
   add.sheet.showModal();
+  // Фокус в том же нажатии — иначе iOS не откроет клавиатуру.
+  add.amount.focus({ preventScroll: true });
+  const n = add.amount.value.length;
+  try { add.amount.setSelectionRange(n, n); } catch { /* не критично */ }
 }
 $('#open-add').addEventListener('click', () => openAdd());
 
 add.sheet.addEventListener('close', () => {
-  if (!state.editing) state.draft = { raw: state.raw, note: add.note.value, date: state.date === today() ? null : state.date };
+  if (!state.editing) state.draft = { raw: cleanRaw(add.amount.value), note: add.note.value, date: state.date === today() ? null : state.date };
   state.editing = null;
+  add.amount.blur();
+  add.note.blur();
 });
 
 add.form.addEventListener('submit', (ev) => {
   ev.preventDefault();
-  const amount = rawValue(state.raw);
-  if (!amount) return bump();
-  const note = add.note.value.trim().slice(0, 120);
+  const amount = rawValue(cleanRaw(add.amount.value));
+  if (!amount) { add.amount.focus(); return; }
+  const note = add.note.value.trim().slice(0, 120); // комментарий не обязателен
   let id;
   let undo;
   if (state.editing) {
@@ -377,38 +346,29 @@ add.form.addEventListener('submit', (ev) => {
     undo = () => { state.list = state.list.filter((x) => x.id !== id); persist(); render(); };
   }
   const wasEditing = !!state.editing;
+  const date = state.date;
   persist();
   state.editing = null;
   state.draft = { raw: '', note: '', date: null };
-  state.raw = '';
+  add.amount.value = '';
   add.note.value = '';
   add.sheet.close();
   render();
   flash(id);
-  const when = state.date === today() ? '' : ` на ${short(state.date)}`;
+  const when = date === today() ? '' : ` на ${short(date)}`;
   toast(`${wasEditing ? 'Сохранено' : 'Записано'}: ${fmt(amount)} сум${when}`, undo);
 });
 
-add.del.addEventListener('click', () => {
-  const idx = state.list.findIndex((x) => x.id === state.editing);
-  if (idx < 0) return;
-  const [removed] = state.list.splice(idx, 1);
-  persist();
-  state.editing = null;
-  add.sheet.close();
-  render();
-  toast(`Удалено: ${fmt(removed.amount)} сум`, () => { state.list.push(removed); persist(); render(); flash(removed.id); });
-});
-
-document.addEventListener('keydown', (ev) => {
-  if (!add.sheet.open || ev.target === add.note || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-  if (/^\d$/.test(ev.key)) press(ev.key);
-  else if (ev.key === ',' || ev.key === '.') press(',');
-  else if (ev.key === 'Backspace') press('back');
-  else if (ev.key === 'Enter') { ev.preventDefault(); add.form.requestSubmit(); }
-  else return;
-  ev.preventDefault();
-});
+// Клавиатура iOS не сдвигает шторку сама: поднимаем её на высоту клавиатуры.
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const fit = () => {
+    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    document.documentElement.style.setProperty('--kb', `${Math.round(kb)}px`);
+  };
+  vv.addEventListener('resize', fit);
+  vv.addEventListener('scroll', fit);
+}
 
 /* ---------- Шторки: закрытие ---------- */
 for (const d of document.querySelectorAll('dialog')) {
