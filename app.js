@@ -91,6 +91,7 @@ const state = {
   offset: 0,
   from: `${today().slice(0, 8)}01`,
   to: today(),
+  autoRange: true, // пока даты не трогали руками, «По» всегда = сегодня, «С» = 1-е число
   editing: null,
   date: today(),
   draft: { raw: '', note: '', date: null },
@@ -132,6 +133,7 @@ const el = {
 };
 
 function render() {
+  if (state.autoRange) { state.to = today(); state.from = `${state.to.slice(0, 8)}01`; }
   const r = currentRange();
   for (const b of el.seg.children) b.setAttribute('aria-checked', String(b.dataset.period === state.period));
   el.label.textContent = r.label;
@@ -210,6 +212,7 @@ function onRange() {
   let a = el.from.value || state.from, b = el.to.value || state.to;
   if (a > b) [a, b] = [b, a];
   state.from = a; state.to = b;
+  state.autoRange = false;
   render();
 }
 el.from.addEventListener('change', onRange);
@@ -505,5 +508,7 @@ tst.undo.addEventListener('click', () => {
 /* ---------- Старт ---------- */
 render();
 window.addEventListener('storage', (e) => { if (e.key === KEY) { state.list = loadList(); render(); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); }); // новый день — новые «Сегодня/Вчера»
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+// Если приложение открыто в полночь — сдвинуть даты без перезапуска.
+setInterval(() => { if (!document.hidden && state.autoRange && state.to !== today()) render(); }, 60000); // новый день — новые «Сегодня/Вчера»
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js');
