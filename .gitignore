@@ -1,0 +1,5 @@
+# Личные выгрузки расходов — не публиковать
+*.json
+!manifest.webmanifest
+.claude/
+_original/
