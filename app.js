@@ -271,7 +271,7 @@ function renderAmount() {
   const text = rawText(raw);
   if (add.amount.value !== text) add.amount.value = text;
   const v = rawValue(raw);
-  add.full.innerHTML = v ? `= <b>${fmt(v)} сум</b>` : '15 = 15&nbsp;000 · 15,5 = 15&nbsp;500';
+  add.full.innerHTML = v ? `= <b>${fmt(v)} сум</b>` : '';
   add.save.disabled = !v;
   add.save.textContent = v ? `${state.editing ? 'Сохранить' : 'Записать'} ${fmt(v)} сум` : state.editing ? 'Сохранить' : 'Записать';
 }
