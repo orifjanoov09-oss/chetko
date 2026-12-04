@@ -38,13 +38,17 @@ html:has(dialog[open]) { overflow: hidden; }
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--bg);
   color: var(--text);
   font-size: 16px;
   line-height: 1.45;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   overflow-x: hidden;
+}
+/* Фон «Созвездие»: стоит на месте при прокрутке, к низу тает. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: url(./pattern.svg?v=2) center top / cover no-repeat;
 }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
@@ -63,7 +67,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   max-width: 560px; margin: 0 auto;
   padding: calc(env(safe-area-inset-top) + 8px) var(--gut) 8px;
 }
-.top::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--bg) 60%, rgb(10 14 26 / 0)); }
+.top::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / .82) 55%, rgb(10 14 26 / 0)); }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 21px; letter-spacing: -.035em; line-height: 1; }
 .brand-mark { width: 30px; height: 30px; border-radius: 9px; }
 
@@ -105,7 +109,7 @@ main { max-width: 560px; margin: 0 auto; padding: 4px var(--gut) calc(120px + en
 .note input::placeholder { color: var(--faint); }
 
 /* ---------- Итог ---------- */
-.card { margin-top: 14px; padding: 16px 18px 22px; border-radius: var(--r-card); background: var(--surface); }
+.card { margin-top: 14px; padding: 16px 18px 22px; border-radius: var(--r-card); background: rgb(20 27 46 / .6); box-shadow: inset 0 0 0 1px var(--hair); }
 .period-nav { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; margin: 0 -8px; }
 .period-nav h1 { margin: 0; text-align: center; font-size: 15px; font-weight: 600; color: var(--muted); text-wrap: balance; }
 .period-nav.static .icon-btn { visibility: hidden; }
