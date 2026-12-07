@@ -1,10 +1,10 @@
 // Чётко — учёт расходов. Без фреймворков: весь код здесь, данные в localStorage.
-// Суммы хранятся целыми числами в сумах. Ввод — в тысячах: «15» = 15 000, «15,5» = 15 500.
+// Суммы хранятся целыми числами в сумах. Ввод — полной суммой: «65000» показывается как «65 000».
 
 const KEY = 'chetko-v2';
 const OLD_KEYS = ['chetkо-expenses-v1', 'chetko-expenses-v1']; // первая — с русской «о», как в старой версии
 const META_KEY = 'chetko-meta';
-const MAX_INT_DIGITS = 7; // до 9 999 999 тыс. = ~10 млрд сум
+const MAX_INT_DIGITS = 10; // до ~10 млрд сум
 
 const $ = (s) => document.querySelector(s);
 const nf = new Intl.NumberFormat('ru-RU');
@@ -162,7 +162,7 @@ function render() {
   if (!items.length) {
     el.list.innerHTML = state.list.length
       ? '<div class="empty-state"><b>Здесь пусто</b>За этот период записей нет.</div>'
-      : '<div class="empty-state"><b>Пока тихо</b>Нажмите «Расход» внизу и наберите сумму в тысячах: 15 — это 15&nbsp;000 сум.</div>';
+      : '<div class="empty-state"><b>Пока тихо</b>Нажмите «Расход» внизу и наберите сумму.</div>';
   } else {
     let html = '';
     let i = 0;
@@ -238,45 +238,32 @@ function removeEntry(id) {
 /* ---------- Ввод суммы (системная цифровая клавиатура) ---------- */
 const add = {
   sheet: $('#sheet-add'), form: $('#add-form'), title: $('#add-title'),
-  amount: $('#amount'), full: $('#amount-full'), note: $('#note'),
+  amount: $('#amount'), note: $('#note'),
   dates: $('.dates'), date: $('#date'), pick: $('#date-pick-wrap'), pickText: $('#date-pick-text'),
   save: $('#save'),
 };
 
-// raw — то, что набрано, в тысячах: «15», «15,5», «1250».
-function rawValue(raw) {
-  if (!raw) return 0;
-  const [i, f = ''] = raw.split(',');
-  return Number(i || 0) * 1000 + Number((f + '000').slice(0, 3));
-}
-function toRaw(amount) {
-  const t = Math.floor(amount / 1000), rest = amount % 1000;
-  return rest ? `${t},${String(rest).padStart(3, '0').replace(/0+$/, '')}` : String(t);
-}
-// Оставляет цифры и одну запятую, не больше 3 знаков после неё.
-function cleanRaw(text) {
-  let s = text.replace(/\./g, ',').replace(/[^\d,]/g, '');
-  const c = s.indexOf(',');
-  let i = c < 0 ? s : s.slice(0, c);
-  let f = c < 0 ? null : s.slice(c + 1).replace(/,/g, '').slice(0, 3);
-  i = i.replace(/^0+(?=\d)/, '').slice(0, MAX_INT_DIGITS);
-  if (f !== null && !i) i = '0';
-  return f === null ? i : `${i},${f}`;
-}
-function rawText(raw) {
-  if (!raw) return '';
-  const [i, f] = raw.split(',');
-  return fmt(Number(i || 0)) + (f !== undefined ? `,${f}` : '');
-}
+// raw — набранные цифры полной суммы в сумах: «65000». На экране — «65 000».
+const rawValue = (raw) => Number(raw || 0);
+const toRaw = (amount) => String(amount);
+const cleanRaw = (text) => text.replace(/\D/g, '').replace(/^0+/, '').slice(0, MAX_INT_DIGITS);
+const rawText = (raw) => (raw ? fmt(Number(raw)) : '');
 
+const measure = document.createElement('canvas').getContext('2d');
 function renderAmount() {
   const raw = cleanRaw(add.amount.value);
   const text = rawText(raw);
   if (add.amount.value !== text) add.amount.value = text;
+  // Поле по ширине числа, чтобы «сум» стоял сразу за ним; длинные суммы чуть мельче.
+  add.amount.classList.toggle('long', raw.length > 7);
+  const cs = getComputedStyle(add.amount);
+  measure.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const t = text || add.amount.placeholder;
+  const w = measure.measureText(t).width + parseFloat(cs.letterSpacing || 0) * t.length;
+  add.amount.style.width = `${Math.ceil(w) + 4}px`;
   const v = rawValue(raw);
-  add.full.innerHTML = v ? `= <b>${fmt(v)} сум</b>` : '';
   add.save.disabled = !v;
-  add.save.textContent = v ? `${state.editing ? 'Сохранить' : 'Записать'} ${fmt(v)} сум` : state.editing ? 'Сохранить' : 'Записать';
+  add.save.textContent = state.editing ? 'Сохранить' : 'Записать';
 }
 add.amount.addEventListener('input', renderAmount);
 for (const f of [add.amount, add.note]) {

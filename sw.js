@@ -1,5 +1,5 @@
 // Офлайн-режим: приложение открывается мгновенно из кэша, обновления подтягиваются в фоне.
-const CACHE = 'chetko-v2-10';
+const CACHE = 'chetko-v2-11';
 const SHELL = [
   './', './index.html', './style.css', './app.js', './manifest.webmanifest',
   './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png',

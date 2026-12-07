@@ -17,8 +17,8 @@
   <title>Чётко — расходы</title>
   <link rel="preload" href="./fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./fonts/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=8">
-  <script type="module" src="./app.js?v=8"></script>
+  <link rel="stylesheet" href="./style.css?v=9">
+  <script type="module" src="./app.js?v=9"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -93,10 +93,9 @@
 
       <label class="amount">
         <span class="amount-row">
-          <input class="amount-input" id="amount" name="amount" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0" aria-label="Сумма в тысячах">
-          <span class="amount-unit">тыс.</span>
+          <input class="amount-input" id="amount" name="amount" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="0" aria-label="Сумма в сумах">
+          <span class="amount-unit">сум</span>
         </span>
-        <span class="amount-full" id="amount-full" aria-live="polite"></span>
       </label>
 
       <label class="note">
