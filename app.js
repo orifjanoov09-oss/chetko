@@ -1,4 +1,4 @@
-// Чётко — учёт расходов. Без фреймворков: весь код здесь, данные в localStorage.
+// Кошелёк — учёт расходов. Без фреймворков: весь код здесь, данные в localStorage.
 // Суммы хранятся целыми числами в сумах. Ввод — полной суммой: «65000» показывается как «65 000».
 
 const KEY = 'chetko-v2';
@@ -391,12 +391,12 @@ $('#open-settings').addEventListener('click', openSettings);
 
 $('#export').addEventListener('click', async () => {
   const data = JSON.stringify({ app: 'chetko', version: 2, unit: 'sum', exportedAt: new Date().toISOString(), expenses: state.list }, null, 1);
-  const name = `chetko-${today()}.json`;
+  const name = `koshelek-${today()}.json`;
   const file = new File([data], name, { type: 'application/json' });
   const done = () => { meta.lastBackupAt = Date.now(); saveMeta(); render(); st.sheet.close(); toast(`Копия сохранена: ${state.list.length} ${plural(state.list.length, 'запись', 'записи', 'записей')}`); };
   try {
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'Чётко — копия расходов' });
+      await navigator.share({ files: [file], title: 'Кошелёк — копия расходов' });
       return done();
     }
   } catch (e) {
@@ -419,7 +419,7 @@ st.file.addEventListener('change', async () => {
   let data;
   try { data = JSON.parse(await f.text()); } catch {
     st.box.hidden = false;
-    st.summary.textContent = 'Файл не читается. Выберите JSON-копию из «Чётко».';
+    st.summary.textContent = 'Файл не читается. Выберите JSON-копию из «Кошелька».';
     st.thousands.parentElement.hidden = true; st.total.textContent = ''; st.apply.hidden = true;
     return;
   }
